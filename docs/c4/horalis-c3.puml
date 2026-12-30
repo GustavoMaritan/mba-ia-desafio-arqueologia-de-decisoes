@@ -1,0 +1,63 @@
+@startuml horalis-c3
+!include <C4/C4_Component>
+
+title Horalis - C3 Componentes da aplicação (estado atual)
+
+Container(nginx, "Servidor web", "nginx", "Repassa requisições do painel e da API")
+ContainerDb(postgres, "Banco de dados", "PostgreSQL 16", "Schema único com tenant_id")
+ContainerDb(redis, "Redis", "Redis 7", "Filas, sessões, cache e travas")
+ContainerDb(s3, "Armazenamento de anexos", "Amazon S3", "Bucket privado")
+System_Ext(whatsapp, "WhatsApp Cloud API (Meta)", "Canal principal")
+System_Ext(twilio, "Twilio", "SMS de fallback")
+System_Ext(sentry, "Sentry", "Monitoramento de erros")
+
+Container_Boundary(app, "Aplicação (Laravel 10)") {
+    Component(auth, "Autenticação", "Sessão (painel) e Sanctum (API)", "LoginController e Api/V1/AuthController")
+    Component(tenancy, "Tenancy", "Middleware e escopo global", "IdentificarTenant, TenantContext, TenantScope, BelongsToTenant")
+    Component(painel, "Painel", "Controllers e Blade", "Agenda, agendamentos, pacientes, profissionais, lista de espera e anexos")
+    Component(api, "API v1", "Controllers e Resources", "Horários e agendamentos do paciente")
+    Component(agenda, "Disponibilidade", "Serviço PHP", "Horários livres, conflitos, bloqueios e feriados")
+    Component(anexos, "ArmazenamentoAnexos", "Serviço PHP, Flysystem", "Grava no S3 e gera URL pré-assinada")
+    Component(eventos, "Eventos de status", "Event e Listeners síncronos", "Registra a mudança no log e marca a lista de espera")
+    Component(cripto, "HashCpf", "HMAC-SHA256", "Gera o hash do CPF para busca")
+    Component(models, "Modelos", "Eloquent", "Dados da clínica; CPF e notas clínicas criptografados")
+    Component(erros, "Handler de exceções", "Sentry SDK", "Reporta exceções não tratadas")
+}
+
+Boundary(lembretes, "Lembretes: mesma imagem, executados no scheduler e no worker") {
+    Component(enfileirar, "EnfileirarLembretes", "Comando Artisan, no scheduler", "Seleciona consultas das próximas 24 horas")
+    Component(job, "EnviarLembreteAgendamento", "Job, no worker", "Monta a mensagem e marca o envio")
+    Component(canais, "Canais de lembrete", "CanalLembrete, CanalComFallback", "Tenta WhatsApp e depois SMS")
+}
+
+Rel(nginx, auth, "Repassa requisições", "FastCGI")
+Rel(auth, tenancy, "Usuário ou paciente autenticado", "Middleware")
+Rel(erros, sentry, "Reporta exceções", "HTTPS")
+Rel(auth, redis, "Guarda a sessão", "RESP/TCP")
+Rel(auth, models, "Valida credenciais e tokens", "PHP")
+Rel(tenancy, painel, "Segue com a clínica definida", "PHP")
+Rel(tenancy, api, "Segue com a clínica definida", "PHP")
+Rel(tenancy, models, "Filtra por tenant_id", "Escopo global")
+Rel(painel, agenda, "Confere bloqueio e conflito", "PHP")
+Rel(api, agenda, "Calcula horários e conflitos", "PHP")
+Rel(painel, anexos, "Envia e baixa anexos", "PHP")
+Rel(painel, cripto, "Busca paciente por CPF", "PHP")
+Rel(painel, models, "Lê e grava", "Eloquent")
+Rel(api, models, "Lê e grava", "Eloquent")
+Rel(agenda, models, "Consulta agenda", "Eloquent")
+Rel(anexos, models, "Registra o anexo", "Eloquent")
+Rel(anexos, s3, "Grava e assina URL", "API S3/HTTP(S)")
+Rel(models, cripto, "Atualiza cpf_hash ao salvar", "PHP")
+Rel(models, eventos, "Dispara AgendamentoStatusAlterado", "Evento Laravel")
+Rel(eventos, models, "Marca entradas avisadas", "Eloquent")
+Rel(models, postgres, "Lê e grava", "SQL/TCP, PDO")
+Rel(enfileirar, models, "Busca agendamentos", "Eloquent")
+Rel(enfileirar, redis, "Enfileira e grava trava", "RESP/TCP")
+Rel(redis, job, "Entrega o job ao worker", "RESP/TCP")
+Rel(job, models, "Lê e marca o envio", "Eloquent")
+Rel(job, canais, "Envia a mensagem", "PHP")
+Rel(canais, whatsapp, "Envia template", "JSON/HTTPS")
+Rel(canais, twilio, "Envia SMS", "Form/HTTPS")
+
+SHOW_LEGEND()
+@enduml
