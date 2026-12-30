@@ -20,8 +20,8 @@ System_Ext(whatsapp, "WhatsApp Cloud API (Meta)", "Canal principal dos lembretes
 System_Ext(twilio, "Twilio", "SMS de fallback")
 System_Ext(sentry, "Sentry", "Monitoramento de erros")
 
-Rel(equipe, nginx, "Usa o painel", "HTML/HTTP(S)")
-Rel(app_paciente, nginx, "Chama a API v1", "JSON/HTTP(S)")
+Rel(equipe, nginx, "Usa o painel", "HTML/HTTP(S), via balanceador em produção")
+Rel(app_paciente, nginx, "Chama a API v1", "JSON/HTTP(S), via balanceador em produção")
 Rel(nginx, app, "Repassa requisições", "FastCGI, porta 9000")
 Rel(app, postgres, "Lê e grava", "SQL/TCP, PDO")
 Rel(app, redis, "Sessões, cache e limite de requisições", "RESP/TCP, Predis")

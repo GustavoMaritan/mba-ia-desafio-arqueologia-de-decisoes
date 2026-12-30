@@ -45,7 +45,7 @@ flowchart LR
 
 - **Desenvolvimento:** `docker-compose.yml`, com sete serviços. O S3 é simulado pelo S3Mock e os canais de lembrete usam o driver `log`.
 - **Produção:** AWS, com RDS, ElastiCache e S3 ([ADR-009](adrs/ADR-009-migracao-da-vps-para-aws.md)). O postmortem de 2022 cita duas instâncias da aplicação atrás de um balanceador e um contêiner de worker. No código do HEAD, a aplicação não confia em nenhum proxy (`app/Http/Middleware/TrustProxies.php`): a configuração feita em `69b2887` saiu em `40d1dc9`.
-- **Needs Input:** não há infraestrutura como código nem pipeline de deploy no repositório. Falta confirmar o número atual de instâncias e como o scheduler roda em produção.
+- **Needs Input:** não há infraestrutura como código nem pipeline de deploy no repositório. Falta confirmar o número atual de instâncias, se o balanceador segue como em 2022 e como o scheduler roda em produção. Por isso o C2 cita o balanceador na relação de entrada, e não como contêiner do repositório.
 
 ## 3. Componentes
 
